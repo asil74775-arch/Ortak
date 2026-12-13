@@ -18,7 +18,7 @@
 
 part       = "assembly";  // "base", "column", "cradle", "assembly"
 tilt       = 15;          // telefonun geriye yatış açısı (derece)
-column_top = 80;          // iç borunun üst yüksekliği (69-95 arası ayarlanır)
+column_top = 80;          // iç borunun üst yüksekliği (74-100 arası ayarlanır)
 
 $fn = 48;
 
@@ -45,9 +45,9 @@ edge_r      = 1.4;
 kn_y    = -20;            // yuva yerel koordinatı (plakanın arkasında)
 kn_z    = 12;
 hinge_r = 6;
-hinge_l = 20;
+hinge_l = 16;
 bolt_d  = 4.4;
-hub_d   = 30;             // yuvarlak menteşe çapı
+hub_d   = 24;             // yuvarlak menteşe çapı
 pivot_z = column_top + 26;
 
 // ---------- Taban ----------
@@ -67,14 +67,18 @@ base_floor = base_t - tray_d;
 col_y   = -22;            // kolonun tabandaki yeri (arkaya kaymış)
 
 // ---------- Kolon ----------
-sleeve_od   = 30;
-sleeve_id   = 22;
-sleeve_top  = 55;
-tube_od     = 20;
-tube_id     = 14;
-tube_bottom = 25;
+sleeve_r0   = 14;         // dış kolonun tabandaki yarıçapı (aşağı doğru kalınlaşır)
+sleeve_r1   = 11.25;      // dış kolonun üstteki yarıçapı (çap 22.5)
+sleeve_id   = 17.2;
+sleeve_top  = 58;
+tube_od     = 16;         // ince iç boru (duvar 2.75 mm, bükülmeye dayanıklı)
+tube_id     = 10.5;
+tube_len    = 60;
+tube_bottom = column_top - tube_len;
 cable_d     = 12;
 fillet_r    = 6;
+plate_rb    = 4;          // plaka alt köşe yarıçapı
+plate_rt    = 14;         // plaka üst köşe yarıçapı
 
 // =============== YARDIMCI ===============
 module rbox(size, r) {
@@ -91,30 +95,42 @@ module rounded_slab(w, d, t, rc, er) {
 }
 
 // =============== YUVA (yerel koordinat, telefon dik) ===============
+module cup() {   // +X taraftaki kanca; -X için mirror ile çevrilir
+    xin = W/2 + wall - cup_w;
+    difference() {
+        translate([xin, -plate_t, 0])
+            rbox([cup_w, T+lip+plate_t, cup_wall_h], 3.2);
+        // telefon köşe cebi
+        translate([xin-1, 0, shelf_t]) cube([W/2-xin+1, T, 60]);
+        // ön dudağı alçalt
+        translate([xin-1, T, lip_h]) cube([W/2-xin+1, lip+1, 60]);
+    }
+}
+
 module cradle() {
+    xo = W/2 + wall;
     difference() {
         union() {
-            // arka plaka (köşeleri ve kenarları yuvarlatılmış)
+            // arka plaka (alt köşeler dar, üst köşeler geniş yuvarlak)
             hull()
-                for (x = [-(W/2+wall)+plate_r, (W/2+wall)-plate_r],
-                     z = [plate_r, plate_h-plate_r])
-                    translate([x, -plate_t/2, z]) rotate([90, 0, 0])
+                for (c = [[-xo+plate_rb, plate_rb, plate_rb], [xo-plate_rb, plate_rb, plate_rb],
+                          [-xo+plate_rt, plate_h-plate_rt, plate_rt], [xo-plate_rt, plate_h-plate_rt, plate_rt]])
+                    translate([c[0], -plate_t/2, c[1]]) rotate([90, 0, 0])
                         rotate_extrude($fn=48)
-                            translate([plate_r-plate_t/2, 0]) circle(plate_t/2, $fn=24);
+                            translate([c[2]-plate_t/2, 0]) circle(plate_t/2, $fn=24);
             // iki alt kanca
-            for (s = [-1, 1]) {
-                x0 = s > 0 ? W/2+wall-cup_w : -(W/2+wall);
-                xw = s > 0 ? W/2 : -(W/2+wall);
-                translate([x0, -plate_t, 0]) rbox([cup_w, T+lip+plate_t, shelf_t], edge_r);
-                translate([x0, T, 0])        rbox([cup_w, lip, lip_h], edge_r);
-                translate([xw, -plate_t, 0]) rbox([wall, T+lip+plate_t, cup_wall_h], edge_r);
-            }
+            cup();
+            mirror([1, 0, 0]) cup();
             // menteşe boynu + silindir
             translate([-hinge_l/2, kn_y, 3])
                 rbox([hinge_l, -plate_t-kn_y+0.5, kn_z+8], edge_r);
             translate([-hinge_l/2, kn_y, kn_z])
                 rotate([0, 90, 0]) cylinder(r=hinge_r, h=hinge_l);
         }
+        // kaydırmaz ped yeri (0.8 mm, silikon/keçe yapıştırılır)
+        hull()
+            for (z = [45, 75])
+                translate([0, 0.1, z]) rotate([90, 0, 0]) cylinder(r=20, h=0.9);
         translate([-hinge_l/2-1, kn_y, kn_z])
             rotate([0, 90, 0]) cylinder(d=bolt_d, h=hinge_l+2);
     }
@@ -123,14 +139,14 @@ module cradle() {
 // =============== TABAN ===============
 module clamp_add() {
     for (s = [-1, 1])
-        translate([12, s > 0 ? 0 : -8, base_floor-1])
-            rbox([12, 8, sleeve_top-base_floor+1], 2);
+        translate([8, s > 0 ? 0 : -7, base_floor-1])
+            rbox([10, 7, sleeve_top-base_floor+1], 2);
 }
 module clamp_cut() {
-    translate([10, -0.5, base_floor]) cube([20, 1, sleeve_top]);
-    translate([18, 0, sleeve_top-14]) rotate([90, 0, 0]) cylinder(d=bolt_d, h=30, center=true);
-    translate([18, -8, sleeve_top-14]) rotate([-90, 0, 0]) cylinder(r=4.3, h=3.4, $fn=6);
-    translate([18,  8, sleeve_top-14]) rotate([ 90, 0, 0]) cylinder(r=4.3, h=3.4, $fn=6);
+    translate([7, -0.5, base_floor]) cube([14, 1, sleeve_top]);
+    translate([13.5, 0, sleeve_top-14]) rotate([90, 0, 0]) cylinder(d=bolt_d, h=30, center=true);
+    translate([13.5, -7, sleeve_top-14]) rotate([-90, 0, 0]) cylinder(r=4.3, h=3.4, $fn=6);
+    translate([13.5,  7, sleeve_top-14]) rotate([ 90, 0, 0]) cylinder(r=4.3, h=3.4, $fn=6);
 }
 
 module base() {
@@ -154,12 +170,13 @@ module base() {
                 translate([-6, -base_d/2-1, -1]) cube([12, col_y+base_d/2+1, 7]);
             }
             translate([0, col_y, 0]) {
-                cylinder(d=sleeve_od, h=sleeve_top);
+                rotate_extrude($fn=64)
+                    polygon([[0, 0], [sleeve_r0, 0], [sleeve_r1, sleeve_top], [0, sleeve_top]]);
                 translate([0, 0, base_floor-0.01])
-                    rotate_extrude($fn=48)
+                    rotate_extrude($fn=64)
                         difference() {
-                            translate([sleeve_od/2-0.01, 0]) square([fillet_r+0.01, fillet_r]);
-                            translate([sleeve_od/2+fillet_r, fillet_r]) circle(fillet_r, $fn=32);
+                            translate([sleeve_r0-1, 0]) square([fillet_r+1, fillet_r]);
+                            translate([sleeve_r0+fillet_r, fillet_r]) circle(fillet_r, $fn=32);
                         }
                 rotate([0, 0, -90]) clamp_add();   // kelepçe arkada
             }
@@ -179,13 +196,13 @@ module column() {
             translate([0, 0, tube_bottom])
                 cylinder(d=tube_od, h=column_top-tube_bottom);
             // başlık köprüsü
-            translate([-17, -7, column_top]) rbox([34, 8, 8], 1.5);
+            translate([-14, -8, column_top]) rbox([28, 16, 8], 2);
             for (s = [-1, 1]) {
                 // kulak sapı
-                translate([s > 0 ? 11 : -17, -7, column_top]) rbox([6, 8, 26], 2);
+                translate([s > 0 ? 9 : -14, -5, column_top]) rbox([5, 10, 26], 2);
                 // yuvarlak menteşe diski
-                translate([s*14, 0, pivot_z]) rotate([0, 90, 0])
-                    hull() rotate_extrude($fn=64) translate([hub_d/2-3, 0]) circle(3, $fn=24);
+                translate([s*11.5, 0, pivot_z]) rotate([0, 90, 0])
+                    hull() rotate_extrude($fn=64) translate([hub_d/2-2.5, 0]) circle(2.5, $fn=24);
             }
         }
         // kablo kanalı
@@ -193,8 +210,8 @@ module column() {
         // menteşe cıvatası + somun yuvaları
         translate([0, 0, pivot_z]) rotate([0, 90, 0]) cylinder(d=bolt_d, h=60, center=true);
         for (s = [-1, 1])
-            translate([s*15.3, 0, pivot_z]) rotate([0, 90, 0])
-                cylinder(r=4.3, h=5, $fn=6, center=true);
+            translate([s*12.3, 0, pivot_z]) rotate([0, 90, 0])
+                cylinder(r=4.3, h=4.4, $fn=6, center=true);
     }
 }
 
