@@ -75,7 +75,7 @@ col_y   = -22;            // kolonun tabandaki yeri (arkaya kaymış)
 // ---------- Kolon ----------
 sleeve_r0   = 14;         // dış kolonun tabandaki yarıçapı (aşağı doğru kalınlaşır)
 sleeve_r1   = 11.25;      // dış kolonun üstteki yarıçapı (çap 22.5)
-sleeve_id   = 17.2;
+sleeve_id   = 16.7;        // iç boru 16.0 -> yan başına 0.35 mm boşluk (kayar ama sallanmaz; kelepçe de sıkar)
 sleeve_top  = 58;
 tube_od     = 16;         // ince iç boru (duvar 2.75 mm, bükülmeye dayanıklı)
 tube_id     = 10.5;
