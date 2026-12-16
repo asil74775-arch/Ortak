@@ -16,8 +16,9 @@
 //
 // Kullanım: openscad -D 'part="cradle"' -o cradle.stl xiaomi17tpro_masaustu_tutucu.scad
 
-part       = "assembly";  // "base", "column", "cradle", "assembly"
+part       = "assembly";  // "base", "column", "cradle", "screws", "assembly"
 tilt       = 15;          // telefonun geriye yatış açısı (derece)
+show_screws = true;       // montaj önizlemesinde vidaları göster
 column_top = 80;          // iç borunun üst yüksekliği (74-100 arası ayarlanır)
 
 $fn = 48;
@@ -227,6 +228,35 @@ module column() {
     }
 }
 
+// =============== VİDALAR (referans model, dişsiz) ===============
+// Menteşe : 1 x M4x25 altı köşeli cıvata (DIN 933) + 1 x M4 somun
+// Kelepçe : 1 x M4x12 altı köşeli cıvata + 1 x M4 somun
+// Başlar/somunlar yuvalara gömülür (anahtar 7 mm). İstersen her cıvataya 1 pul (M4) ekle.
+module bolt(len) {
+    translate([0, 0, -2.8]) cylinder(d=7/cos(30), h=2.8, $fn=6);   // 7 mm anahtar, 2.8 mm baş
+    cylinder(d=4, h=len, $fn=24);
+}
+module nut() {
+    difference() {
+        cylinder(d=7/cos(30), h=3.2, $fn=6);                        // M4 somun, 3.2 mm
+        translate([0, 0, -1]) cylinder(d=4, h=5.4, $fn=24);
+    }
+}
+module screws_installed() {
+    // menteşe cıvatası (X ekseninde): baş -X yuvasında, somun +X yuvasında
+    translate([-10.1, col_y, pivot_z]) rotate([0, 90, 0]) bolt(25);
+    translate([ 10.1, col_y, pivot_z]) rotate([0, 90, 0]) nut();
+    // kelepçe cıvatası (Y ekseninde): baş arka yuvada, somun ön yuvada
+    translate([13.5, col_y-3.6, sleeve_top-14]) rotate([-90, 0, 0]) bolt(12);
+    translate([13.5, col_y+3.6, sleeve_top-14]) rotate([-90, 0, 0]) nut();
+}
+module screws_set() {   // yan yana dizilmiş (STL çıktısı için)
+    bolt(25);
+    translate([14, 0, 0]) bolt(12);
+    translate([28, 0, 0]) nut();
+    translate([40, 0, 0]) nut();
+}
+
 // =============== MONTAJ ===============
 module assembly() {
     base();
@@ -235,9 +265,11 @@ module assembly() {
         translate([0, 0, pivot_z]) rotate([tilt, 0, 0])
             translate([0, -kn_y, -kn_z]) cradle();
     }
+    if (show_screws) screws_installed();
 }
 
 if (part == "base")          base();
 else if (part == "column")   column();
 else if (part == "cradle")   cradle();
+else if (part == "screws")   screws_set();
 else if (part == "assembly") assembly();
