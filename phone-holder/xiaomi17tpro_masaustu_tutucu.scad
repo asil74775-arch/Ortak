@@ -11,7 +11,7 @@
 //
 // Yükseklik: iç boru dış kolona kayar, arkadaki M4 kelepçe cıvatasıyla sabitlenir.
 // Açı: yuva menteşede M4 cıvata + somun ile sürtünmeyle tutulur.
-// Kablo: tabanın altındaki oluktan girer, kolonun içinden çıkar, iki kancanın arasından
+// Kablo: tabanın arkasındaki açık kanaldan kolona girer, kolonun içinden çıkar, iki kancanın arasından
 //        USB-C portuna bağlanır.
 //
 // Kullanım: openscad -D 'part="cradle"' -o cradle.stl xiaomi17tpro_masaustu_tutucu.scad
@@ -23,11 +23,12 @@ column_top = 80;          // iç borunun üst yüksekliği (74-100 arası ayarla
 $fn = 48;
 
 // ---------- Telefon: Xiaomi 17T Pro 162.2 x 77.5 x 8.25 mm ----------
-phone_w = 77.5;
+phone_w = 77.5;           // telefon (bilgi amaçlı)
 phone_t = 8.25;
-fit     = 1.0;            // oynama payı (kılıflıysa 2-3 yap)
-W = phone_w + fit;
-T = phone_t + fit;
+slot_w  = 85;             // yuva iç genişliği: 8.5 cm (kılıflı telefon da girer)
+slot_t  = 12;             // yuva iç derinliği, öne doğru: 1.2 cm
+W = slot_w;
+T = slot_t;
 
 // ---------- Yuva ----------
 wall        = 3;
@@ -52,17 +53,21 @@ pivot_z = column_top + 26;
 
 // ---------- Taban ----------
 base_w  = 130;
-base_d  = 110;
+base_d  = 138;            // ön tarafa uzatıldı (arka kenar -55'te kaldı)
+base_cy = 14;             // levhanın Y merkezi
 base_t  = 18;
 base_rc = 22;             // yatayda köşe yarıçapı
 base_er = 5;              // üst/alt kenar yuvarlama
 rim     = 6;              // tepsi kenar genişliği
 tray_d  = 4;              // tepsi çukurluğu
-well_x  = 76;             // kulaklık çukuru
-well_y0 = 6;
-well_y1 = 46;
+// Kulaklık: 7 x 5.5 cm -> taban 72 (yan) x 57 (ön-arka) mm, kenarlar eğimli
+well_x  = 84;             // üst açıklık, yan (72 + 2*6)
+well_y0 = 2;
+well_y1 = 71;             // üst açıklık, öne doğru (57 + 2*6 = 69 mm)
 well_d  = 9;
-well_r  = 8;
+well_r  = 8;              // üst köşe yarıçapı
+well_inset = 6;           // taban, kenarlardan bu kadar içeride (eğimli, yumuşak geçiş)
+cc_r    = 6;              // kablo kanalı yarıçapı (genişlik 12 mm)
 base_floor = base_t - tray_d;
 col_y   = -22;            // kolonun tabandaki yeri (arkaya kaymış)
 
@@ -154,20 +159,22 @@ module base() {
     difference() {
         union() {
             difference() {
-                rounded_slab(base_w, base_d, base_t, base_rc, base_er);
+                translate([0, base_cy, 0]) rounded_slab(base_w, base_d, base_t, base_rc, base_er);
                 // tepsi çukuru (kenarlı)
                 hull()
                     for (x = [-(base_w/2-rim-tray_r), base_w/2-rim-tray_r],
-                         y = [-(base_d/2-rim-tray_r), base_d/2-rim-tray_r])
+                         y = [-(base_d/2-rim-tray_r)+base_cy, base_d/2-rim-tray_r+base_cy])
                         translate([x, y, base_floor]) cylinder(r=tray_r, h=tray_d+1);
                 // kulaklık çukuru (tepsinin ön tarafı)
-                hull()
+                // eğimli kase: tepsi tabanından yumuşakça inip yuvarlak tabana oturur
+                hull() {
                     for (x = [-well_x/2+well_r, well_x/2-well_r],
                          y = [well_y0+well_r, well_y1-well_r])
-                        translate([x, y, base_floor-well_d])
-                            cylinder(r=well_r, h=well_d+1);
-                // kablo olukları (alt yüzde, kolon deliğinden arka kenara)
-                translate([-6, -base_d/2-1, -1]) cube([12, col_y+base_d/2+1, 7]);
+                        translate([x, y, base_floor-0.01]) cylinder(r=well_r, h=2);
+                    for (x = [-well_x/2+well_inset+4, well_x/2-well_inset-4],
+                         y = [well_y0+well_inset+4, well_y1-well_inset-4])
+                        translate([x, y, base_floor-well_d+4]) sphere(4, $fn=32);
+                }
             }
             translate([0, col_y, 0]) {
                 rotate_extrude($fn=64)
@@ -178,13 +185,18 @@ module base() {
                             translate([sleeve_r0-1, 0]) square([fillet_r+1, fillet_r]);
                             translate([sleeve_r0+fillet_r, fillet_r]) circle(fillet_r, $fn=32);
                         }
-                rotate([0, 0, -90]) clamp_add();   // kelepçe arkada
+                clamp_add();   // kelepçe sağ yanda (arka kablo kanalına yer kalsın)
             }
         }
         translate([0, col_y, 0]) {
             translate([0, 0, base_floor]) cylinder(d=sleeve_id, h=sleeve_top);
             translate([0, 0, -1]) cylinder(d=cable_d, h=base_floor+2);
-            rotate([0, 0, -90]) clamp_cut();
+            clamp_cut();
+        }
+        // kablo kanalı: tepsi tabanında, kolon yuvasının dibinden arka kenara (12 mm, yuvarlak taban)
+        hull() {
+            translate([0, col_y, base_floor+1]) sphere(cc_r, $fn=32);
+            translate([0, -base_d/2+base_cy-3, base_floor+1]) sphere(cc_r, $fn=32);
         }
     }
 }
